@@ -5,6 +5,8 @@ namespace bc::soup {
 
 template <typename Packet>
 class Basic_message;
+template <typename Packet>
+struct Basic_send_result;
 
 struct Unsequenced_data_packet;
 
@@ -13,6 +15,7 @@ struct Unsequenced_data_packet;
 namespace bc::soup::client {
 
 using Message = Basic_message<Unsequenced_data_packet>;
+using Send_result = Basic_send_result<Unsequenced_data_packet>;
 
 } // namespace bc::soup::client
 

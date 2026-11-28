@@ -2,6 +2,7 @@
 #define INCLUDE_BC_SOUP_BASIC_MESSAGE_H
 
 #include "bc/soup/rw_packets.h"
+#include "bc/soup/types.h"
 
 #include <cstddef>
 #include <cstdlib>
@@ -52,6 +53,12 @@ public:
 private:
   static constexpr char packet_type_ = Packet::packet_type;
   Write_packet packet_;
+};
+
+template <typename Packet>
+struct [[nodiscard]] Basic_send_result {
+  Write_error error = Write_error::none;
+  Basic_message<Packet> message;
 };
 
 } // namespace bc::soup
