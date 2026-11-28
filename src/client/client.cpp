@@ -136,7 +136,7 @@ Write_error Client::send_one(Write_packet&& packet) {
 namespace {
 
 template <typename Container>
-Write_error priority_error(const Container& errors) {
+Write_error highest_priority_error(const Container& errors) {
   if (std::ranges::contains(errors, Write_error::none))
     return Write_error::none;
   if (std::ranges::contains(errors, Write_error::write_buffer_full))
@@ -157,7 +157,7 @@ Write_error Client::send_two(Write_packet&& packet) {
   const auto error1 = connection1.send_packet(std::move(packet));
   const auto error2 = connection2.send_packet(std::move(copy));
   const std::array<Write_error, 2> errors = {error1, error2};
-  return priority_error(errors);
+  return highest_priority_error(errors);
 }
 
 Write_error Client::send_multiple(Write_packet&& packet) {
@@ -179,7 +179,7 @@ Write_error Client::send_multiple(Write_packet&& packet) {
   const auto error = connection.send_packet(std::move(packet));
   errors.push_back(error);
 
-  return priority_error(errors);
+  return highest_priority_error(errors);
 }
 
 void Client::on_sequenced_data(std::uint64_t sequence_number, const void* data,
