@@ -27,6 +27,15 @@ consteval char packet_type() {
   std::unreachable();
 }
 
+template <typename Message>
+consteval char other_packet_type() {
+  if (std::is_same_v<Message, client::Message>)
+    return packet_type<server::Message>();
+  if (std::is_same_v<Message, server::Message>)
+    return packet_type<client::Message>();
+  std::unreachable();
+}
+
 void assert_empty(const Write_packet& p, char) {
   ASSERT_EQ(p.payload_capacity(), 0u);
   ASSERT_EQ(p.data(), nullptr);
@@ -92,6 +101,30 @@ TYPED_TEST_SUITE(Message_DeathTest, Types, );
 TYPED_TEST(Message, default_constructor) {
   TypeParam m;
   assert_empty(m);
+}
+
+TYPED_TEST(Message, packet_constructor) {
+  {
+    Write_packet p;
+    TypeParam m(std::move(p));
+    assert_empty(m);
+  }
+  {
+    Write_packet p(packet_type<TypeParam>());
+    TypeParam m(std::move(p));
+    assert_non_empty(m, 0, 0);
+  }
+  {
+    constexpr auto size = 1;
+    Write_packet p(packet_type<TypeParam>(), size);
+    TypeParam m(std::move(p));
+    assert_non_empty(m, size, size);
+  }
+}
+
+TYPED_TEST(Message_DeathTest, packet_constructor) {
+  Write_packet p(other_packet_type<TypeParam>());
+  ASSERT_DEATH(TypeParam m(std::move(p)), "");
 }
 
 TYPED_TEST(Message, allocate_payload_constructor) {

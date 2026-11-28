@@ -4,6 +4,7 @@
 #include "bc/soup/rw_packets.h"
 
 #include <cstddef>
+#include <cstdlib>
 #include <utility>
 
 namespace bc::soup {
@@ -14,6 +15,11 @@ public:
   using Resize_result = Write_packet::Resize_result;
 
   Basic_message() = default;
+
+  explicit Basic_message(Write_packet&& packet) : packet_(std::move(packet)) {
+    if (packet_.data() && packet_.packet_type() != packet_type_)
+      std::abort();
+  }
 
   explicit Basic_message(std::size_t payload_size)
       : packet_(packet_type_, payload_size) {}
