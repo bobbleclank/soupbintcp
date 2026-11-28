@@ -175,7 +175,8 @@ Write_error Client::send_multiple(Write_packet&& packet) {
     const auto error = connection.send_packet(std::move(copy));
     errors.push_back(error);
   }
-  const auto error = connections_.back().send_packet(std::move(packet));
+  auto& connection = connections_.back();
+  const auto error = connection.send_packet(std::move(packet));
   errors.push_back(error);
 
   return priority_error(errors);
