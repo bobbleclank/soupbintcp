@@ -38,24 +38,24 @@ Write_error Port::send_message(const void* data, std::size_t size) {
     return Write_error::payload_too_big;
 
   Write_packet packet(Sequenced_data_packet::packet_type, data, size);
-  const auto error = send_packet(std::move(packet));
+  const auto [error, _] = send_packet(std::move(packet));
   if (error == Write_error::none)
     ++next_sequence_number_;
   return error;
 }
 
-Write_error Port::send_message(Message&& message) {
+Send_result Port::send_message(Message&& message) {
   auto packet = std::move(message).release_packet();
 
   if (!packet.data())
-    return Write_error::null_buffer;
+    return {Write_error::null_buffer, Message(std::move(packet))};
   if (packet.payload_size() == 0)
-    return Write_error::empty_payload;
+    return {Write_error::empty_payload, Message(std::move(packet))};
 
-  const auto error = send_packet(std::move(packet));
+  auto [error, unsent] = send_packet(std::move(packet));
   if (error == Write_error::none)
     ++next_sequence_number_;
-  return error;
+  return {error, Message(std::move(unsent))};
 }
 
 Write_error Port::send_debug(std::string_view text) {
@@ -64,13 +64,12 @@ Write_error Port::send_debug(std::string_view text) {
   return connection_->send_debug_packet(text);
 }
 
-Write_error Port::send_packet(Write_packet&& packet) {
+Write_result Port::send_packet(Write_packet&& packet) {
   if (has_session_ended_)
-    return Write_error::session_ended;
+    return {Write_error::session_ended, std::move(packet)};
   if (!connection_)
-    return Write_error::disconnected;
-  const auto [error, _] = connection_->send_packet(std::move(packet));
-  return error;
+    return {Write_error::disconnected, std::move(packet)};
+  return connection_->send_packet(std::move(packet));
 }
 
 bool Port::is_handler_set() const {

@@ -14,6 +14,7 @@ namespace bc::soup {
 struct Login_accepted_packet;
 struct Login_request_packet;
 class Write_packet;
+struct Write_result;
 } // namespace bc::soup
 
 namespace bc::soup::server {
@@ -39,7 +40,7 @@ public:
   bool has_session_ended() const { return has_session_ended_; }
 
   [[nodiscard]] Write_error send_message(const void*, std::size_t);
-  [[nodiscard]] Write_error send_message(Message&&);
+  Send_result send_message(Message&&);
 
   [[nodiscard]] Write_error send_debug(std::string_view);
 
@@ -52,7 +53,7 @@ private:
   std::string debug_banner_;
   Tcp_connection* connection_ = nullptr;
 
-  [[nodiscard]] Write_error send_packet(Write_packet&&);
+  Write_result send_packet(Write_packet&&);
 
   // Called by Acceptor
   // NOLINTNEXTLINE(*-virtual-class-destructor): Final class
