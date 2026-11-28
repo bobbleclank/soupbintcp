@@ -130,7 +130,8 @@ Write_error Client::send_packet(Write_packet&& packet) {
 Write_error Client::send_one(Write_packet&& packet) {
   assert(connections_.size() == 1);
   auto& connection = connections_.front();
-  return connection.send_packet(std::move(packet));
+  const auto [error, _] = connection.send_packet(std::move(packet));
+  return error;
 }
 
 namespace {
@@ -154,8 +155,8 @@ Write_error Client::send_two(Write_packet&& packet) {
   auto& connection2 = connections_.back();
   Write_packet copy = packet.clone();
 
-  const auto error1 = connection1.send_packet(std::move(packet));
-  const auto error2 = connection2.send_packet(std::move(copy));
+  const auto [error1, _1] = connection1.send_packet(std::move(packet));
+  const auto [error2, _2] = connection2.send_packet(std::move(copy));
   const std::array<Write_error, 2> errors = {error1, error2};
   return highest_priority_error(errors);
 }
@@ -172,11 +173,11 @@ Write_error Client::send_multiple(Write_packet&& packet) {
   for (auto iter = connections_.begin(); iter != back_iter; ++iter) {
     auto& connection = *iter;
     Write_packet copy = packet.clone();
-    const auto error = connection.send_packet(std::move(copy));
+    const auto [error, _] = connection.send_packet(std::move(copy));
     errors.push_back(error);
   }
   auto& connection = connections_.back();
-  const auto error = connection.send_packet(std::move(packet));
+  const auto [error, _] = connection.send_packet(std::move(packet));
   errors.push_back(error);
 
   return highest_priority_error(errors);

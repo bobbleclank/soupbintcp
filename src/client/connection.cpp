@@ -115,18 +115,20 @@ Write_error Connection::send_message(const void* data, std::size_t size) {
     return Write_error::payload_too_big;
 
   Write_packet packet(Unsequenced_data_packet::packet_type, data, size);
-  return send_packet(std::move(packet));
+  const auto [error, _] = send_packet(std::move(packet));
+  return error;
 }
 
-Write_error Connection::send_message(Message&& message) {
+Send_result Connection::send_message(Message&& message) {
   auto packet = std::move(message).release_packet();
 
   if (!packet.data())
-    return Write_error::null_buffer;
+    return {Write_error::null_buffer, Message(std::move(packet))};
   if (packet.payload_size() == 0)
-    return Write_error::empty_payload;
+    return {Write_error::empty_payload, Message(std::move(packet))};
 
-  return send_packet(std::move(packet));
+  auto [error, unsent] = send_packet(std::move(packet));
+  return {error, Message(std::move(unsent))};
 }
 
 Write_error Connection::send_logout_request() {
@@ -152,11 +154,10 @@ void Connection::schedule_reconnect() {
   reconnect_timer_.start(delay);
 }
 
-Write_error Connection::send_packet(Write_packet&& packet) {
+Write_result Connection::send_packet(Write_packet&& packet) {
   if (!connection_)
-    return Write_error::disconnected;
-  const auto [error, _] = connection_->send_packet(std::move(packet));
-  return error;
+    return {Write_error::disconnected, std::move(packet)};
+  return connection_->send_packet(std::move(packet));
 }
 
 bool Connection::is_handler_set() const {

@@ -20,6 +20,7 @@ namespace bc::soup {
 struct Login_accepted_packet;
 struct Login_request_packet;
 class Write_packet;
+struct Write_result;
 } // namespace bc::soup
 
 namespace bc::soup::client {
@@ -54,7 +55,7 @@ public:
   void close();
 
   [[nodiscard]] Write_error send_message(const void*, std::size_t);
-  [[nodiscard]] Write_error send_message(Message&&);
+  Send_result send_message(Message&&);
 
   [[nodiscard]] Write_error send_logout_request();
   [[nodiscard]] Write_error send_debug(std::string_view);
@@ -75,7 +76,7 @@ private:
 
   void schedule_reconnect();
 
-  [[nodiscard]] Write_error send_packet(Write_packet&&);
+  Write_result send_packet(Write_packet&&);
 
   // Called by Client
   friend class Client;
