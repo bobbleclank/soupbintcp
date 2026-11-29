@@ -16,7 +16,8 @@
 
 namespace bc::soup {
 class Write_packet;
-}
+struct Write_result;
+} // namespace bc::soup
 
 namespace bc::soup::client {
 
@@ -46,7 +47,7 @@ public:
   void stop();
 
   [[nodiscard]] Write_error send_message(const void*, std::size_t);
-  [[nodiscard]] Write_error send_message(Message&&);
+  Send_result send_message(Message&&);
 
   void send_logout_request();
   void send_debug(std::string_view);
@@ -65,10 +66,10 @@ private:
   [[nodiscard]] expected<Connection*, std::error_code>
   add_connection(const asio::ip::tcp::endpoint&, Connection_handler*);
 
-  [[nodiscard]] Write_error send_packet(Write_packet&&);
-  [[nodiscard]] Write_error send_one(Write_packet&&);
-  [[nodiscard]] Write_error send_two(Write_packet&&);
-  [[nodiscard]] Write_error send_multiple(Write_packet&&);
+  Write_result send_packet(Write_packet&&);
+  Write_result send_one(Write_packet&&);
+  Write_result send_two(Write_packet&&);
+  Write_result send_multiple(Write_packet&&);
 
   // Called by Connection
   friend class Connection;

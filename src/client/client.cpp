@@ -84,18 +84,20 @@ Write_error Client::send_message(const void* data, std::size_t size) {
     return Write_error::payload_too_big;
 
   Write_packet packet(Unsequenced_data_packet::packet_type, data, size);
-  return send_packet(std::move(packet));
+  const auto [error, _] = send_packet(std::move(packet));
+  return error;
 }
 
-Write_error Client::send_message(Message&& message) {
+Send_result Client::send_message(Message&& message) {
   auto packet = std::move(message).release_packet();
 
   if (!packet.data())
-    return Write_error::null_buffer;
+    return {Write_error::null_buffer, Message(std::move(packet))};
   if (packet.payload_size() == 0)
-    return Write_error::empty_payload;
+    return {Write_error::empty_payload, Message(std::move(packet))};
 
-  return send_packet(std::move(packet));
+  auto [error, unsent] = send_packet(std::move(packet));
+  return {error, Message(std::move(unsent))};
 }
 
 void Client::send_logout_request() {
@@ -119,7 +121,7 @@ Client::add_connection(const asio::ip::tcp::endpoint& endpoint,
                                     connection_handler);
 }
 
-Write_error Client::send_packet(Write_packet&& packet) {
+Write_result Client::send_packet(Write_packet&& packet) {
   if (connections_.size() == 1)
     return send_one(std::move(packet));
   if (connections_.size() == 2)
@@ -127,11 +129,10 @@ Write_error Client::send_packet(Write_packet&& packet) {
   return send_multiple(std::move(packet));
 }
 
-Write_error Client::send_one(Write_packet&& packet) {
+Write_result Client::send_one(Write_packet&& packet) {
   assert(connections_.size() == 1);
   auto& connection = connections_.front();
-  const auto [error, _] = connection.send_packet(std::move(packet));
-  return error;
+  return connection.send_packet(std::move(packet));
 }
 
 namespace {
@@ -149,22 +150,25 @@ Write_error highest_priority_error(const Container& errors) {
 
 } // namespace
 
-Write_error Client::send_two(Write_packet&& packet) {
+Write_result Client::send_two(Write_packet&& packet) {
   assert(connections_.size() == 2);
   auto& connection1 = connections_.front();
   auto& connection2 = connections_.back();
   Write_packet copy = packet.clone();
 
-  const auto [error1, _1] = connection1.send_packet(std::move(packet));
-  const auto [error2, _2] = connection2.send_packet(std::move(copy));
+  auto [error1, unsent] = connection1.send_packet(std::move(packet));
+  const auto [error2, _] = connection2.send_packet(std::move(copy));
   const std::array<Write_error, 2> errors = {error1, error2};
-  return highest_priority_error(errors);
+  const auto priority_error = highest_priority_error(errors);
+  if (priority_error == Write_error::none)
+    return {};
+  return {priority_error, std::move(unsent)};
 }
 
-Write_error Client::send_multiple(Write_packet&& packet) {
+Write_result Client::send_multiple(Write_packet&& packet) {
   assert(connections_.empty() || connections_.size() > 2);
   if (connections_.empty())
-    return Write_error::disconnected;
+    return {Write_error::disconnected, std::move(packet)};
 
   std::vector<Write_error> errors;
   errors.reserve(connections_.size());
@@ -177,10 +181,13 @@ Write_error Client::send_multiple(Write_packet&& packet) {
     errors.push_back(error);
   }
   auto& connection = connections_.back();
-  const auto [error, _] = connection.send_packet(std::move(packet));
+  auto [error, unsent] = connection.send_packet(std::move(packet));
   errors.push_back(error);
 
-  return highest_priority_error(errors);
+  const auto priority_error = highest_priority_error(errors);
+  if (priority_error == Write_error::none)
+    return {};
+  return {priority_error, std::move(unsent)};
 }
 
 void Client::on_sequenced_data(std::uint64_t sequence_number, const void* data,
