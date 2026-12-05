@@ -927,3 +927,45 @@ TEST(Write_packet_DeathTest, size_on_empty) {
   Write_packet p;
   ASSERT_DEATH(p.size(), "Assertion");
 }
+
+TEST(validate, validate_payload) {
+  std::string_view sv = "";
+  const auto* data = sv.data();
+  ASSERT_NE(data, nullptr);
+
+  ASSERT_EQ(detail::validate_payload(nullptr, 0), Write_error::empty_payload);
+  ASSERT_EQ(detail::validate_payload(data, 0), Write_error::empty_payload);
+
+  ASSERT_EQ(detail::validate_payload(nullptr, 1), Write_error::null_buffer);
+  ASSERT_EQ(detail::validate_payload(data, 1), Write_error::none);
+
+  ASSERT_EQ(detail::validate_payload(nullptr, max_payload_size),
+            Write_error::null_buffer);
+  ASSERT_EQ(detail::validate_payload(data, max_payload_size),
+            Write_error::none);
+
+  ASSERT_EQ(detail::validate_payload(nullptr, max_payload_size + 1),
+            Write_error::null_buffer);
+  ASSERT_EQ(detail::validate_payload(data, max_payload_size + 1),
+            Write_error::payload_too_big);
+}
+
+TEST(validate, validate_packet) {
+  {
+    Write_packet p;
+    ASSERT_EQ(detail::validate_packet(p), Write_error::null_buffer);
+  }
+  {
+    Write_packet p('a');
+    ASSERT_EQ(detail::validate_packet(p), Write_error::empty_payload);
+  }
+  {
+    Write_packet p('a', 0);
+    ASSERT_EQ(detail::validate_packet(p), Write_error::empty_payload);
+  }
+  {
+    constexpr auto size = 1;
+    Write_packet p('a', size);
+    ASSERT_EQ(detail::validate_packet(p), Write_error::none);
+  }
+}

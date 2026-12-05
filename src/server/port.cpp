@@ -1,6 +1,5 @@
 #include "bc/soup/server/port.h"
 
-#include "bc/soup/constants.h"
 #include "bc/soup/logical_packets.h"
 #include "bc/soup/rw_packets.h"
 #include "bc/soup/server/handler.h"
@@ -30,12 +29,9 @@ void Port::set_next_sequence_number(std::uint64_t next_sequence_number) {
 }
 
 Write_error Port::send_message(const void* data, std::size_t size) {
-  if (size == 0)
-    return Write_error::empty_payload;
-  if (!data)
-    return Write_error::null_buffer;
-  if (size > max_payload_size)
-    return Write_error::payload_too_big;
+  if (const auto error = detail::validate_payload(data, size);
+      error != Write_error::none)
+    return error;
 
   Write_packet packet(Sequenced_data_packet::packet_type, data, size);
   const auto [error, _] = send_packet(std::move(packet));
@@ -47,10 +43,9 @@ Write_error Port::send_message(const void* data, std::size_t size) {
 Send_result Port::send_message(Message&& message) {
   auto packet = std::move(message).release_packet();
 
-  if (!packet.data())
-    return {Write_error::null_buffer, Message(std::move(packet))};
-  if (packet.payload_size() == 0)
-    return {Write_error::empty_payload, Message(std::move(packet))};
+  if (const auto error = detail::validate_packet(packet);
+      error != Write_error::none)
+    return {error, Message(std::move(packet))};
 
   auto [error, unsent] = send_packet(std::move(packet));
   if (error == Write_error::none)

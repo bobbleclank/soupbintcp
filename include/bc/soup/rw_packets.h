@@ -162,6 +162,13 @@ struct [[nodiscard]] Write_result {
   Write_packet packet;
 };
 
+namespace detail {
+
+[[nodiscard]] Write_error validate_payload(const void*, std::size_t);
+[[nodiscard]] Write_error validate_packet(const Write_packet&);
+
+} // namespace detail
+
 } // namespace bc::soup
 
 #endif
