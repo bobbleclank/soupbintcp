@@ -42,6 +42,7 @@ example/                  - example client and server programs
 - **A moved-from packet is left in its default-constructed state** — called *empty* here and in the tests: no storage, and for `Read_packet` a zeroed header. That is distinct from an empty *payload*: `Write_packet(type)` is a complete packet whose payload has size 0. `Buffer`, `Read_packet` and `Write_packet` promise this rather than the standard's valid-but-unspecified state. `Buffer` and `Read_packet` write their moves by hand for this, since a defaulted move copies scalars and arrays rather than resetting them; `Write_packet` holds only a `Buffer`, so its defaulted move inherits the guarantee. Self-move assignment leaves the object unchanged.
 - **An empty `Write_packet` supports only its buffer-derived calls.** `data()` returns null — the test for an empty packet — and `payload_capacity()` returns 0; destruction, moves and `clone()` work too. Everything tied to the header — `packet_type()`, `packet_size()`, `payload_size()`, `size()`, `payload_data()`, `resize_payload()` — has not-empty as a precondition, checked by `assert` only: the header bytes don't exist, so a release build reads or writes through null. `Read_packet` has no such split: its header is a separate array, so every call is defined on an empty packet.
 - **An oversized `Write_packet` payload aborts.** The constructors (and so `Message`'s) check the payload size against `max_payload_size` before allocating, and call `std::abort()` if it's over. The check is always on, not an `assert`: carrying on would write a wrapped Packet Length into the header, so the receiver gets a truncated message that looks valid; near `SIZE_MAX` the header-plus-payload size itself wraps, the allocation comes out tiny, and the header and payload writes overflow the heap. `resize_payload()` needs no check: a size above the capacity is `no_capacity`, and the capacity never exceeds the maximum.
+- **A `Message` adopting a packet of the wrong type aborts.** `Basic_message(Write_packet&&)` takes over an existing packet — the send path uses it to hand the packet back after a failed send — and calls `std::abort()` if the packet's type isn't the message's. An empty packet is fine and gives an empty `Message`, which is what a successful send hands back. The check is always on: carrying on would send the payload under the wrong packet type. The receiver rejects most types — `invalid_message_type`, or `incorrect_length` for a control packet — and drops the connection; a debug type is accepted and passed to the debug callback as text, so the message is lost with no error. A server's `Port` would also have given the message a sequence number.
 
 ## Client side
 
@@ -69,10 +70,20 @@ Hierarchy: `Server` → `Acceptor` → `Port` → `Tcp_connection`
 | Logical connections | One (redundant physicals) | One `Port` per username |
 | Multiple sessions | Create multiple `Client` instances | Not applicable |
 
+## Send message overloads
+
+`Client`, `Connection` and `Port` each have two `send_message` forms. They differ in who owns the bytes.
+
+- **`send_message(data, size)` copies.** The caller keeps its buffer and the library builds a packet from it. It returns a `Write_error`; on failure the caller still has the bytes.
+- **`send_message(Message&&)` hands the message over.** The caller builds the packet in place, with no copy, and gives it up. It returns a `Send_result`, holding a `Write_error` and the `Message`. The message comes back on failure, so the caller can retry or keep it, and empty on success.
+- **Every layer hands the packet back.** Each internal `send_packet`, and `Socket::async_write`, returns a `Write_result`, holding a `Write_error` and the `Write_packet`; only the public layer turns it back into a `Message`. Ownership passes explicitly at each step, so the packet comes back from whichever layer fails.
+- **`Send_result` and `Write_result` are `[[nodiscard]]` types**, so every function returning one is `nodiscard` without marking it.
+
 ## Send message (client)
 
 - `Client::send_message` sends to **all** connections. Returns `Write_error::none` if any connection succeeds.
 - `Write_error` priority when all connections fail: `none` > `write_buffer_full` > `not_logged_in` > `disconnected`. `write_buffer_full` is transient (retry); others indicate the connection cannot currently be used.
+- **The message comes back only when every connection fails.** A send that reaches any connection is a success, so the message comes back empty, even when other connections failed. When all fail, one copy of the message comes back.
 - `Write_packet` copy constructor is deleted to prevent accidental copies. The named `clone()` helper performs the explicit copy needed when sending to multiple connections — `Write_packet::clone` delegates to `Buffer::clone`, a faithful single-`memcpy` duplicate of the full backing buffer (header, payload, and any spare capacity). Fidelity lives on `Buffer`, where the `null ⟹ size 0` invariant is, keeping `Write_packet::clone` a trivial correct-by-construction delegation; `Buffer` likewise deletes its copy constructor, with `clone()` as its named explicit-copy sibling. A shrink-to-fit `trim` is left as a separate operation if ever needed, called before `clone`.
 - `Client` dispatches to `send_one`, `send_two`, or `send_multiple` based on connection count. `send_one` and `send_two` are fast paths for the common cases (1 or 2 redundant connections).
 
@@ -85,7 +96,7 @@ Every send entry point validates its input before sending, and the order depends
 - **The protocol does not define a maximum payload length.** The `max_payload_size` ceiling is structural, not normative: 65534 is simply the largest payload the Two Byte Packet Length can express alongside the Packet Type byte. `payload_too_big` enforces it at the send boundary, so a caller gets an error code; the `Write_packet` constructor's abort is the backstop for code that builds a packet directly.
 - **`empty_payload` precedes `null_buffer`** so each name denotes an exact set. A buffer is valid as `(null, 0)`, `(non-null, 0)` or `(non-null, non-0)`; only `(null, non-0)` is malformed. Checking size first makes `empty_payload` mean "nothing to send" — both spellings — and leaves `null_buffer` for broken input: the malformed case here, an empty `Message` in the `(Message&&)` form.
 - **`payload_too_big` goes last, after the null check** — a claim about the bytes the pointer refers to, so the pointer must be checked first.
-- **`send_message(Message&&)` checks null, then empty.** The size limit was enforced when the `Message` was constructed, so there is no too-big check. The `Message` releases its packet first, and the checks run on the packet: an empty `Message` (default-constructed, moved-from or already sent) has no buffer, so `null_buffer` comes first, before anything reads the header; a complete `Message` with a zero-length payload gets `empty_payload`, as in the `(data, size)` form. Releasing first loses nothing, since neither case holds a payload.
+- **`send_message(Message&&)` checks null, then empty.** The size limit was enforced when the `Message` was constructed, so there is no too-big check. The `Message` releases its packet first, and the checks run on the packet: an empty `Message` (default-constructed, moved-from or already sent) has no buffer, so `null_buffer` comes first, before anything reads the header; a complete `Message` with a zero-length payload gets `empty_payload`, as in the `(data, size)` form.
 
 ## Send logout request (client)
 
