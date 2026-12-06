@@ -3,6 +3,7 @@
 #include "bc/soup/constants.h"
 
 #include <cerrno>
+#include <cstdint>
 
 #include <arpa/inet.h>
 #include <fcntl.h>
