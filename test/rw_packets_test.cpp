@@ -1,6 +1,7 @@
 #include "bc/soup/rw_packets.h"
 
 #include "bc/soup/constants.h"
+#include "bc/soup/types.h"
 
 #include <array>
 #include <cstddef>
