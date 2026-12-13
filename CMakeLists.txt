@@ -9,8 +9,8 @@ configure_file(
   "${PROJECT_NAME}_config.h"
 )
 
-option(BCSOUP_BUILD_TESTS "Build the unit tests" ON)
-option(BCSOUP_BUILD_EXAMPLES "Build the examples" ON)
+option(BCSOUP_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(BCSOUP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 
 include(FetchContent)
 FetchContent_Declare(
