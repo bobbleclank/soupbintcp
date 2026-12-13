@@ -19,6 +19,7 @@ FetchContent_Declare(
   GIT_TAG v1.18.0
 )
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
 include(cmake/CompilerWarnings.cmake)
 
