@@ -4,7 +4,6 @@ target_sources(bcsouputility
     io_context_runner.cpp
     option_convert.cpp
     option_error.cpp
-
   PUBLIC
     FILE_SET HEADERS
     FILES
