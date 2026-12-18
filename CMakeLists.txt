@@ -62,5 +62,6 @@ install(
   FILES
     cmake/BcSoupConfig.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/BcSoupConfigVersion.cmake
+    cmake/FindAsio.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/BcSoup
 )
