@@ -14,6 +14,8 @@ target_sources(bcsouputility
 target_link_libraries(bcsouputility
   PRIVATE
     bcsoup_warnings
+  PUBLIC
+    asio::asio
 )
 target_compile_features(bcsouputility
   PUBLIC

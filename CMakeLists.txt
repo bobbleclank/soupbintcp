@@ -12,6 +12,9 @@ configure_file(
 option(BCSOUP_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(BCSOUP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+find_package(Asio REQUIRED)
+
 include(FetchContent)
 FetchContent_Declare(
   googletest

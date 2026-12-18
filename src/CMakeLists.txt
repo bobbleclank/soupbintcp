@@ -28,6 +28,8 @@ target_sources(bcsoup
 target_link_libraries(bcsoup
   PRIVATE
     bcsoup_warnings
+  PUBLIC
+    asio::asio
 )
 target_compile_features(bcsoup
   PUBLIC
